@@ -10,7 +10,7 @@
 <body>
 <h1>WiFi Settings</h1>
 
-<div class="sectionHead"><h2>Available Networks</h2><button class="secondary" id="scan" onclick="scan()">Scan</button></div>
+<div class="sectionHead"><h2>Available Networks</h2><button class="secondary" id="scan" onclick="scan(0)">Scan</button></div>
 <div id="networks"><div class="network muted">Scanning...</div></div>
 <label class="field"><span>Network</span><input type="text" id="staSsid" placeholder="SSID"></label>
 <label class="field"><span>Password</span><input type="password" id="staPw" placeholder="open networks can be blank"></label>
@@ -79,9 +79,17 @@ function networkRow(n) {
   return button;
 }
 
-function scan() {
+// The device scans in the background; poll until results arrive. A failed poll
+// is retried too, since the radio briefly leaves the AP channel while scanning.
+function scan(attempt) {
+  attempt = attempt || 0;
   setStatus('Scanning...');
+  var retry = function () {
+    if (attempt < 15) setTimeout(function () { scan(attempt + 1); }, 1000);
+    else setStatus('Scan failed');
+  };
   api('/api/wifi/scan').then(function (d) {
+    if (d.scanning) { retry(); return; }
     var list = $('networks');
     list.innerHTML = '';
     (d.networks || []).sort(function (a, b) { return b.rssi - a.rssi; }).forEach(function (n) {
@@ -94,7 +102,7 @@ function scan() {
       list.appendChild(empty);
     }
     setStatus(list.children.length && list.children[0].tagName === 'BUTTON' ? '' : 'No networks found');
-  }).catch(function () { setStatus('Scan failed'); });
+  }).catch(retry);
 }
 
 function connect() {

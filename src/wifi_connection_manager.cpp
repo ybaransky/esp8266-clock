@@ -137,28 +137,29 @@ WifiRuntimeStatus WifiConnectionManager::status() const {
   return runtime;
 }
 
+// Asynchronous: a blocking scan inside the request stalled it while the radio
+// hopped channels, dropping the AP client mid-request. The page polls until
+// "scanning" disappears. Shares scan state with retryStationIfDue(), which
+// only runs while no client is connected.
 void WifiConnectionManager::scanNetworks(JsonDocument& doc) {
-  const bool restoreApOnly = m_mode == WifiMode::kAccessPoint;
-  if (restoreApOnly) {
-    WiFi.mode(WIFI_AP_STA);
+  int8_t count = WiFi.scanComplete();
+  if (count == WIFI_SCAN_FAILED) {  // No scan running and no unread results.
+    WiFi.scanNetworks(true);
+    count = WIFI_SCAN_RUNNING;
   }
-  JsonArray networks = doc["networks"].to<JsonArray>();
-  const int count = WiFi.scanNetworks();
-  if (count < 0) {
-    if (restoreApOnly) WiFi.mode(WIFI_AP);
+  if (count == WIFI_SCAN_RUNNING) {
+    doc["scanning"] = true;
     return;
   }
 
+  JsonArray networks = doc["networks"].to<JsonArray>();
   for (int i = 0; i < count; ++i) {
     JsonObject network = networks.add<JsonObject>();
     network["ssid"] = WiFi.SSID(i);
     network["rssi"] = WiFi.RSSI(i);
     network["secure"] = isSecureNetwork(WiFi.encryptionType(i));
   }
-  WiFi.scanDelete();
-  if (restoreApOnly) {
-    WiFi.mode(WIFI_AP);
-  }
+  WiFi.scanDelete();  // The next request starts a fresh scan.
 }
 
 bool WifiConnectionManager::connectAndSave(ConfigManager& configManager,
@@ -217,7 +218,6 @@ void WifiConnectionManager::retryStationIfDue() {
       }
     }
     WiFi.scanDelete();
-    WiFi.mode(WIFI_AP);  // The scan enabled STA; return to the AP-only setup.
     m_apIdleSinceMs = millis();
     return;
   }
@@ -291,7 +291,9 @@ void WifiConnectionManager::startAccessPoint() {
   m_mode = WifiMode::kAccessPoint;
   m_apIdleSinceMs = millis();
   const uint8_t channel = pickLeastCongestedChannel();
-  WiFi.mode(WIFI_AP);
+  // AP_STA from the start: scans need STA, and switching AP -> AP_STA -> AP per
+  // scan can restart the AP and drop the phone that asked for the scan.
+  WiFi.mode(WIFI_AP_STA);
   // Confirmed on stock settings (2026-07-13): transfers to a power-save
   // client stall mid-body (TRUNCATED wrote 906 of 1236 bytes, healthy heap).
   // The ESP8266's 11n softAP path is the known-bad case when buffering for
