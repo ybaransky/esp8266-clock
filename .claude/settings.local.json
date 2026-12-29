@@ -25,7 +25,19 @@
       "Bash(git log *)",
       "Bash(pio --version)",
       "Bash(cd /c/Users/ybara/Documents/Projects/esp8266-sound && find . -path ./.git -prune -o -type f -print | head -100)",
-      "Read(//c/Users/ybara/Documents/Projects/esp8266-sound/**)"
+      "Read(//c/Users/ybara/Documents/Projects/esp8266-sound/**)",
+      "Bash(claude *)",
+      "Read(//c/Users/ybara/.claude/plugins/**)",
+      "Read(//c/Users/ybara/.claude/**)",
+      "Read(//c/Users/**)",
+      "Read(//c/Users/ybara/AppData/**)",
+      "Read(//c/Users//**)",
+      "Bash(ls /mnt)",
+      "Bash(where.exe claude *)",
+      "Bash(command -v strings)",
+      "Bash(grep -aoE \".{80}progressMessage..running checkup.{200}\" /c/Users/ybara/.local/bin/claude.exe)",
+      "Bash(grep -aoE \".{10}\\(name|\\\\\"\\\\\"\\)\\\\\\\\s*[:,]\\\\\\\\s*\\\\\"doctor\\\\\".{200}\" /c/Users/ybara/.local/bin/claude.exe)",
+      "Bash(grep -aoE \".{20}name..status.{100}\" /c/Users/ybara/.local/bin/claude.exe)"
     ],
     "additionalDirectories": [
       "C:\\Users\\ybara\\AppData\\Local\\Temp\\claude\\c--Users-ybara-Documents-Projects-esp8266-clock\\9f188f3c-4575-42f0-9bf4-89132e05a130\\scratchpad"
