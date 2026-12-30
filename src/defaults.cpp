@@ -6,10 +6,10 @@
 namespace {
 
 // Empty is a sentinel, not a missing value: WifiConnectionManager derives
-// ESP_XXXXXX from the soft-AP MAC whenever the configured SSID is blank, so a
-// freshly uploaded filesystem advertises the SDK-style name until the user
+// Cloc_XXXXXX from the soft-AP MAC whenever the configured SSID is blank, so a
+// freshly uploaded filesystem advertises the derived name until the user
 // picks one. Keep this in sync with data/config.json.
-constexpr const char* kDefaultApSsid     = "";          // Blank: derive ESP_XXXXXX at startup.
+constexpr const char* kDefaultApSsid     = "";          // Blank: derive Cloc_XXXXXX at startup.
 constexpr const char* kDefaultApPassword = "12345678";  // Fallback AP password; WPA2 needs 8-63 characters.
 
 // A placeholder, not a meaningful default: it is already in the past and cannot

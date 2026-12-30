@@ -180,8 +180,8 @@ bool WifiConnectionManager::connectAndSave(ConfigManager& configManager,
   return true;
 }
 
-// An empty configured SSID means "use the name a bare ESP8266 would pick":
-// ESP_ plus the last three bytes of the soft-AP MAC. Persisting the sentinel
+// An empty configured SSID means "use the derived default name":
+// Cloc_ plus the last three bytes of the soft-AP MAC. Persisting the sentinel
 // rather than the resolved name is what lets the user clear the field on
 // /wifi to return to it.
 String WifiConnectionManager::resolveApSsid() const {
@@ -191,7 +191,7 @@ String WifiConnectionManager::resolveApSsid() const {
   uint8_t mac[6] = {};
   WiFi.softAPmacAddress(mac);
   char derived[12];
-  snprintf(derived, sizeof(derived), "ESP_%02X%02X%02X", mac[3], mac[4], mac[5]);
+  snprintf(derived, sizeof(derived), "Cloc_%02X%02X%02X", mac[3], mac[4], mac[5]);
   return String(derived);
 }
 
