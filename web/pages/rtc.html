@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/common.css">
+<script src="/common.js"></script>
+<title>RTC Health</title>
+<style>
+.grid .value { text-align: left; }
+.good { color: #8d8; }
+.bad { color: #f88; }
+#overall { text-align: center; }
+.note { color: #aaa; font-size: .85em; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>RTC Health</h1>
+<h3 id="overall">Checking...</h3>
+
+<div class="box">
+  <div class="grid">
+    <span class="label">Chip</span><span class="value" id="chip">--</span>
+    <span class="label">1 Hz pulse</span><span class="value" id="pulse">--</span>
+    <span class="label">Advancing</span><span class="value" id="advancing">--</span>
+    <span class="label">Oscillator</span><span class="value" id="oscillator">--</span>
+    <span class="label">Backup</span><span class="value" id="backup">--</span>
+    <span class="label">Battery</span><span class="value" id="battery">--</span>
+    <span class="label">Time</span><span class="value" id="time">--</span>
+    <span class="label">Network</span><span class="value" id="ntp">--</span>
+    <span class="label">Temp</span><span class="value" id="temp">--</span>
+  </div>
+</div>
+
+<div class="box note">
+  <b>Testing the battery:</b> unplug the clock for at least a minute, plug it
+  back in, then reopen this page. A shorter unplug can pass without a battery.
+  A weak battery, or one removed while the clock is plugged in, cannot be
+  detected.
+</div>
+
+<div id="st"></div>
+<p class="footer"><a href="/">&#8592; Home</a> &nbsp;&nbsp; <a href="/settings">Settings</a></p>
+
+<script>
+var POLL_MS = 3000;
+var ROWS = ['chip', 'pulse', 'advancing', 'oscillator', 'backup', 'battery', 'time', 'ntp', 'temp'];
+
+// Returns {row: [text, verdict]}: true is good, false is a problem, null is
+// neither. Rates use the device's own millis() between two replies, so WiFi
+// delay cannot distort them.
+function evaluate(previous, d) {
+  var rows = {};
+  if (!d.responding) {
+    rows.chip = ['Not responding', false];
+    return rows;
+  }
+  if (!d.foundAtBoot) {
+    rows.chip = ['Missing at startup; restart the clock', false];
+    return rows;
+  }
+  rows.chip = ['Found', true];
+
+  // No baseline on the first reply, or after the device restarted.
+  var seconds = previous && previous.foundAtBoot && previous.responding &&
+      d.uptimeMs > previous.uptimeMs ? (d.uptimeMs - previous.uptimeMs) / 1000 : 0;
+  function keepsPace(now, before) { return Math.abs(now - before - seconds) <= 1.5; }
+  if (!d.sqwEnabled) rows.pulse = ['Turned off in the chip', false];
+  else if (seconds < 2) rows.pulse = ['Checking...', null];
+  else if (d.pulseCount === previous.pulseCount) rows.pulse = ['Missing', false];
+  else rows.pulse = keepsPace(d.pulseCount, previous.pulseCount)
+      ? ['Once per second', true] : ['Irregular', false];
+
+  if (seconds < 2) rows.advancing = ['Checking...', null];
+  else if (d.utc === previous.utc) rows.advancing = ['Stopped', false];
+  else rows.advancing = keepsPace(d.utc, previous.utc) ? ['Yes', true] : ['Time jumped', false];
+
+  rows.oscillator = d.oscillatorStopped ? ['Has stopped', false] : ['Running', true];
+  rows.backup = d.backupEnabled ? ['Enabled', true] : ['Disabled in the chip', false];
+  rows.battery = d.powerLost ? ['Failed: time was lost', false]
+      : (d.powerOnBoot ? ['Held time at power-up', true] : ['Not tested', null]);
+  rows.time = d.trusted ? ['Trusted', true] : ['Not set', false];
+  var ntp = d.ntp;
+  rows.ntp = [!ntp.active ? 'Off (AP mode)' : !ntp.lastSyncUtc ? 'No sync yet'
+      : 'RTC was ' + (ntp.lastDriftSeconds === 0 ? 'within 1 s'
+        : Math.abs(ntp.lastDriftSeconds) + ' s ' + (ntp.lastDriftSeconds > 0 ? 'slow' : 'fast')), null];
+  rows.temp = [d.temperatureC.toFixed(2) + ' °C', d.temperatureC >= -40 && d.temperatureC <= 85];
+  return rows;
+}
+
+function overall(rows) {
+  var checks = Object.keys(rows).map(function (id) { return rows[id]; });
+  if (checks.some(function (row) { return row[1] === false; })) return ['Problem found', false];
+  if (rows.pulse[1] === null || rows.advancing[1] === null) return ['Checking...', null];
+  if (rows.battery[1] === null) return ['No problems found; battery not tested', true];
+  return ['No problems found', true];
+}
+
+function paint(id, row) {
+  var el = $(id);
+  el.textContent = row[0];
+  el.classList.toggle('good', row[1] === true);
+  el.classList.toggle('bad', row[1] === false);
+}
+
+// Each poll waits for the last, with an abort so a hung fetch cannot stall it.
+var last = null;
+function poll() {
+  var ctl = new AbortController();
+  var kill = setTimeout(function () { ctl.abort(); }, 5000);
+  api('/api/rtc', { signal: ctl.signal }).then(function (d) {
+    var rows = evaluate(last, d);
+    last = d;
+    ROWS.forEach(function (id) { paint(id, rows[id] || ['--', null]); });
+    paint('overall', overall(rows));
+    setStatus('');
+  }).catch(function () {
+    paint('overall', ['No reply from the clock', null]);
+    setStatus('Results may be out of date');
+  }).then(function () {
+    clearTimeout(kill);
+    setTimeout(poll, POLL_MS);
+  });
+}
+poll();
+</script>
+</body>
+</html>

@@ -86,6 +86,7 @@ void WebPortal::begin() {
     m_server.on("/api/brightness", HTTP_POST, [this]() { m_configApi.handleBrightness(); });
     m_server.on("/api/time", HTTP_GET, [this]() { m_timeApi.handleGetTime(); });
     m_server.on("/api/time", HTTP_POST, [this]() { m_timeApi.handleTimeSync(); });
+    m_server.on("/api/rtc", HTTP_GET, [this]() { m_timeApi.handleGetRtc(); });
     m_server.on("/api/formats", HTTP_GET, [this]() { m_configApi.handleFormats(); });
     m_server.on("/api/sound/test", HTTP_POST,
                [this]() { m_configApi.handleSoundTest(); });

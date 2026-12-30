@@ -57,6 +57,7 @@ void NetworkTimeSync::tick() {
 void NetworkTimeSync::applySync(uint32_t utc) {
   m_lastSyncUtc = utc;
   const int32_t drift = static_cast<int32_t>(utc - m_rtc.getUtcCached());
+  m_lastDriftSeconds = drift;
   const bool untrusted = !m_rtc.timeIsTrustworthy();
   if (!untrusted && (abs(drift) < kCorrectionThresholdSeconds)) {
     LOG_PRINTF("NTP sync: RTC within %ld s, no correction", static_cast<long>(drift));

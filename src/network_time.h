@@ -30,6 +30,8 @@ class NetworkTimeSync {
   bool active() const { return m_active; }
   // UTC second of the last successful sync, or 0 before the first.
   uint32_t lastSyncUtc() const { return m_lastSyncUtc; }
+  // RTC error found by that sync, before any correction; positive = RTC was slow.
+  int32_t lastDriftSeconds() const { return m_lastDriftSeconds; }
 
  private:
   void applySync(uint32_t utc);
@@ -42,4 +44,5 @@ class NetworkTimeSync {
   bool m_awaitingRollover = false;     // Waiting for the system clock's next second.
   uint32_t m_syncSecond = 0;           // System-clock second when the sync was noticed.
   uint32_t m_lastSyncUtc = 0;          // UTC second of the last applied sync.
+  int32_t m_lastDriftSeconds = 0;      // NTP minus RTC at the last sync.
 };

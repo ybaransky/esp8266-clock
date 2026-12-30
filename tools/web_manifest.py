@@ -17,6 +17,7 @@ PAGES = {
     "/location": "location.html",
     "/wifi": "wifi.html",
     "/view": "view.html",
+    "/rtc": "rtc.html",
 }
 
 # route -> (source file in web/, content type). Every page must reference each.

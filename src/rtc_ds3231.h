@@ -13,11 +13,24 @@
 // every call.
 struct RtcStatus {
   bool present = false;        // True when the DS3231 responds on I2C.
-  bool powerLost = false;      // True when RTC reports oscillator stop/power loss.
+  bool powerLost = false;      // True when the chip had lost its time at this boot; survives a sync.
   bool lowBattery = false;     // True when battery/oscillator status is suspect.
   bool sqwConfigured = false;  // True when SQW has been configured for 1 Hz.
   bool timeTrusted = false;    // True when the time came from a running clock or an explicit sync.
   char error[48] = "";         // Last RTC setup/probe error text; empty if none.
+};
+
+// A live diagnostic snapshot for the /rtc page. When `responding` is false the
+// other chip fields are defaults, never decoded bus garbage.
+struct RtcHealth {
+  bool responding = false;         // The status registers could be read just now.
+  bool oscillatorStopped = false;  // OSF: stopped at some point since the time was last set.
+  bool backupEnabled = false;      // EOSC clear: the oscillator keeps running on battery.
+  bool sqwEnabled = false;         // The SQW pin is set to output 1 Hz.
+  float temperatureC = 0;          // The chip's own sensor, 0.25 C steps.
+  uint32_t utc = 0;                // Live chip time.
+  uint32_t pulseCount = 0;         // SQW edges since startup.
+  uint32_t uptimeMs = 0;           // millis() when pulseCount was sampled.
 };
 
 // One coherent RTC sample delivered before scheduling and rendering.
@@ -43,6 +56,9 @@ class RtcService {
  public:
   bool begin();
   RtcStatus getStatus() const { return m_status; }
+  // Reads the chip's status registers and time. Never writes, and leaves pulse
+  // processing and the time cache alone.
+  RtcHealth readHealth();
   // Live I2C reads of the chip: local wall-clock time, and raw UTC seconds.
   DateTime getNow();
   uint32_t getUtcNow();

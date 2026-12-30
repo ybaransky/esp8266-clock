@@ -13,7 +13,7 @@ class RtcService;
 
 // Handles the clock's time and timezone: reports both (with the next DST
 // change and NTP state), and applies a browser-supplied time and timezone in
-// one request so the two can never be half-saved.
+// one request so the two can never be half-saved. Also reports RTC health.
 class TimeApi {
  public:
   TimeApi(ESP8266WebServer& server, HttpResponder& responder,
@@ -30,6 +30,7 @@ class TimeApi {
 
   void handleGetTime();
   void handleTimeSync();
+  void handleGetRtc();
 
  private:
   ESP8266WebServer& m_server;          // Source of time-sync request bodies.

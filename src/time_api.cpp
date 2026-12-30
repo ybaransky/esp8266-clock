@@ -1,5 +1,7 @@
 #include "time_api.h"
 
+#include <user_interface.h>
+
 #include "clock_controller.h"
 #include "config.h"
 #include "config_api.h"
@@ -84,6 +86,31 @@ void TimeApi::handleGetTime() {
   JsonObject ntp = doc["ntp"].to<JsonObject>();
   ntp["active"] = m_networkTime.active();
   ntp["lastSyncUtc"] = m_networkTime.lastSyncUtc();
+  m_responder.sendJsonDocument(200, doc);
+}
+
+// Raw facts only; the /rtc page compares two replies and draws the conclusions.
+void TimeApi::handleGetRtc() {
+  const RtcHealth health = m_rtc.readHealth();
+  const RtcStatus status = m_rtc.getStatus();
+  JsonDocument doc;
+  doc["responding"] = health.responding;
+  doc["foundAtBoot"] = status.present;
+  doc["oscillatorStopped"] = health.oscillatorStopped;
+  doc["backupEnabled"] = health.backupEnabled;
+  doc["sqwEnabled"] = health.sqwEnabled;
+  doc["temperatureC"] = health.temperatureC;
+  doc["utc"] = health.utc;
+  doc["pulseCount"] = health.pulseCount;
+  doc["uptimeMs"] = health.uptimeMs;
+  doc["powerLost"] = status.powerLost;
+  // Any other reset leaves the RTC powered, so it says nothing about the battery.
+  doc["powerOnBoot"] = ESP.getResetInfoPtr()->reason == REASON_DEFAULT_RST;
+  doc["trusted"] = m_rtc.timeIsTrustworthy();
+  JsonObject ntp = doc["ntp"].to<JsonObject>();
+  ntp["active"] = m_networkTime.active();
+  ntp["lastSyncUtc"] = m_networkTime.lastSyncUtc();
+  ntp["lastDriftSeconds"] = m_networkTime.lastDriftSeconds();
   m_responder.sendJsonDocument(200, doc);
 }
 

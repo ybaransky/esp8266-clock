@@ -9,6 +9,13 @@ namespace {
 
 constexpr uint8_t kRtcI2cAddress = Hardware::I2CAddress::DS3231;  // Probed to detect the chip on the bus.
 
+// DS3231 registers 0x0E-0x12: control, status, aging offset, temperature.
+constexpr uint8_t kControlRegister = 0x0E;       // First register of the health read.
+constexpr uint8_t kHealthRegisterCount = 5;      // Control through temperature LSB.
+constexpr uint8_t kControlBackupDisabled = 0x80; // EOSC: oscillator stops on battery when set.
+constexpr uint8_t kControlSqwMask = 0x1C;        // INTCN and RS2:RS1; all clear selects 1 Hz.
+constexpr uint8_t kStatusOscillatorStopped = 0x80;  // OSF.
+
 // SQW edges advance the cache. RTC servicing owns the 30-second resync;
 // diagnostic logging never changes time and never reads the chip.
 constexpr uint8_t kSqwResyncSeconds = 30;
@@ -141,8 +148,9 @@ void RtcService::recoverIfPowerWasLost() {
 
   // Set a known-valid time once to clear the DS3231 OSF/lostPower condition.
   adjustWithLog(DateTime(F(__DATE__), F(__TIME__)), "lost power recovery");
-  // powerLost/lowBattery stay set so LO BAT shows until setUtc() (browser or
-  // NTP sync) clears them; otherwise the wrong time would display silently.
+  // lowBattery stays set so LO BAT shows until setUtc() (browser or NTP sync)
+  // clears it; otherwise the wrong time would display silently. powerLost stays
+  // set until restart, so /rtc can still report the failure after a sync.
   // The chip now holds the firmware build date (a local time, read as UTC),
   // which is in range and therefore passes flagInvalidTimeIfNeeded(), but it is
   // a placeholder rather than a reading. Nothing may persist it as a timestamp
@@ -166,6 +174,32 @@ void RtcService::configureSquareWaveOutput() {
   m_rtc.disable32K();
   m_rtc.writeSqwPinMode(DS3231_SquareWave1Hz);
   m_status.sqwConfigured = true;
+}
+
+RtcHealth RtcService::readHealth() {
+  RtcHealth health;
+  noInterrupts();
+  health.pulseCount = isrCounters.lifetimePulseCount;
+  health.uptimeMs = millis();
+  interrupts();
+
+  Wire.beginTransmission(kRtcI2cAddress);
+  Wire.write(kControlRegister);
+  if (Wire.endTransmission() != 0) return health;
+  if (Wire.requestFrom(kRtcI2cAddress, kHealthRegisterCount) != kHealthRegisterCount) return health;
+  const uint8_t control = Wire.read();
+  const uint8_t status = Wire.read();
+  Wire.read();  // Aging offset: not reported.
+  const int8_t temperatureWhole = static_cast<int8_t>(Wire.read());
+  const uint8_t temperatureQuarters = Wire.read() >> 6;
+
+  health.responding = true;
+  health.oscillatorStopped = (status & kStatusOscillatorStopped) != 0;
+  health.backupEnabled = (control & kControlBackupDisabled) == 0;
+  health.sqwEnabled = (control & kControlSqwMask) == 0;
+  health.temperatureC = temperatureWhole + (temperatureQuarters * 0.25f);
+  health.utc = getUtcNow();
+  return health;
 }
 
 DateTime RtcService::liveUtc() {
@@ -199,7 +233,6 @@ void RtcService::setUtc(uint32_t utc, const char* reason) {
   }
 
   adjustWithLog(timeValue, reason);
-  m_status.powerLost = false;
   m_status.lowBattery = false;
   // An explicit sync is the authoritative source; it is what clears a build-date
   // placeholder installed by lost-power recovery.
