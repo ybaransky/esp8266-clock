@@ -62,11 +62,11 @@
 
 <label>Mode
 <select id="mode" onchange="sections()">
-  <option value="0">Countdown</option>
-  <option value="1">Countup</option>
-  <option value="2">Clock</option>
-  <option value="3">Friday</option>
-  <option value="4">Trading</option>
+  <option value="countdown">Countdown</option>
+  <option value="countup">Countup</option>
+  <option value="clock">Clock</option>
+  <option value="friday">Friday</option>
+  <option value="trading">Trading</option>
 </select></label>
 
 <div id="cd">
@@ -138,13 +138,13 @@
 
 <script>
 function sections() {
-  var m = +$('mode').value;
-  $('cd').hidden = m != 0;
-  $('cu').hidden = m != 1;
-  $('ck').hidden = m != 2;
-  $('fri').hidden = m != 3;
-  $('trade').hidden = m != 4;
-  $('hours').hidden = (m != 2) && (m != 3);
+  var m = $('mode').value;
+  $('cd').hidden = m !== 'countdown';
+  $('cu').hidden = m !== 'countup';
+  $('ck').hidden = m !== 'clock';
+  $('fri').hidden = m !== 'friday';
+  $('trade').hidden = m !== 'trading';
+  $('hours').hidden = (m !== 'clock') && (m !== 'friday');
 }
 sections();
 
@@ -240,9 +240,11 @@ api('/api/formats').catch(function (e) {
   setFieldFromConfig('/format', 'tradeStop2', 'display.modes.trading.intervals[1].stop', second.stop, second.stop);
   $('tradeEnable2').checked = +(trading.intervalCount || 1) > 1;
   toggleTrade2();
-  $('mode').value = {
-    countdown: 0, countup: 1, clock: 2, friday: 3, trading: 4
-  }[display.activeMode] || 0;
+  // The home page's long press names a mode; an unknown name leaves the select blank.
+  var mode = $('mode');
+  mode.value = new URLSearchParams(location.search).get('mode');
+  if (!mode.value) mode.value = display.activeMode;
+  if (!mode.value) mode.value = 'countdown';
   $('end').value = local(cd.end);
   $('start').value = local(cu.start);
   $('br').value = display.brightness == null ? 4 : display.brightness;
@@ -275,10 +277,8 @@ function save() {
       return;
     }
   }
-  var names = ['countdown', 'countup', 'clock', 'friday', 'trading'];
   var body = {
     display: {
-      activeMode: names[+$('mode').value],
       brightness: +$('br').value,
       clock12Hour: $('h12').checked,
       modes: {

@@ -11,13 +11,14 @@
 <h1 id="apn">Clock</h1>
 <hr>
 <div class="modeGrid">
-<button id="mode-countdown" class="mode" onclick="setMode('countdown')">Countdown</button>
-<button id="mode-clock" class="mode" onclick="setMode('clock')">Clock</button>
-<button id="mode-countup" class="mode" onclick="setMode('countup')">Countup</button>
-<button id="mode-trading" class="mode" onclick="setMode('trading')">Trading</button>
-<button id="mode-friday" class="mode" onclick="setMode('friday')">Friday</button>
+<button id="mode-countdown" class="mode" data-mode="countdown">Countdown</button>
+<button id="mode-clock" class="mode" data-mode="clock">Clock</button>
+<button id="mode-countup" class="mode" data-mode="countup">Countup</button>
+<button id="mode-trading" class="mode" data-mode="trading">Trading</button>
+<button id="mode-friday" class="mode" data-mode="friday">Friday</button>
 <button id="mode-demo" class="mode" onclick="runDemo()">Demo</button>
 </div>
+<p class="muted">Hold a mode to edit its format</p>
 <hr>
 <a class="btn" href="/settings">Settings</a>
 <div id="st"></div>
@@ -90,6 +91,31 @@ function setMode(mode) {
     if (!d.error) { configuredMode = mode; showMode(mode); }
   }).catch(function () { setStatus('Mode change failed'); });
 }
+
+// Tap changes the mode; holding opens that mode's format settings.
+var LONG_PRESS_MS = 600;
+document.querySelectorAll('[data-mode]').forEach(function (button) {
+  var mode = button.dataset.mode, timer = null, held = false;
+  function cancel() { clearTimeout(timer); }
+  button.addEventListener('pointerdown', function (e) {
+    cancel();
+    held = false;
+    if (e.button !== 0) return;
+    timer = setTimeout(function () {
+      held = true;
+      location.href = '/format?mode=' + mode;
+    }, LONG_PRESS_MS);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (type) {
+    button.addEventListener(type, cancel);
+  });
+  // Releasing while the format page is still loading also fires a click.
+  button.addEventListener('click', function () {
+    if (!held) setMode(mode);
+    held = false;
+  });
+  button.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+});
 
 function runDemo() {
   if (demoTimer) clearTimeout(demoTimer);
